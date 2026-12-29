@@ -13,13 +13,13 @@ Plug in your microscope and the picture fills your screen. You can take photos a
 
 ## Will it work with my microscope?
 
-It was made for the "Jiuzhan 4K Wi-Fi microscope", which uses the **Camscope** phone app. That's the only one I've tried.
+It was made for the **Jiusion 4K WiFi Microscope**, which uses the **Camscope** phone app. That's the only one I've tried.
 
-These microscopes look like the same kind, because their makers' instructions describe the same app and the same names:
+The others in this table look like the same kind, because their makers' instructions describe the same app and the same names:
 
 | Microscope | Phone app | Wi-Fi name | USB name | Tried with this app? |
 |---|---|---|---|---|
-| [Jiusion 4K WiFi Microscope](https://jiusion.com/pages/4k-wifi-microscope) | Camscope | `HD-Microscope-xxx` | `GENERAL - UVC` | Not yet |
+| [Jiusion 4K WiFi Microscope](https://jiusion.com/pages/4k-wifi-microscope) | Camscope | `HD-Microscope-xxx` | `GENERAL - UVC` | **Yes, on a Mac over USB** |
 | [Ninyoon 4K WiFi Microscope](https://ninyoon.com/pages/ninyoon-4k-wifi-microscope) | Camscope | `HD-Microscope-xxx` | `GENERAL - UVC` | Not yet |
 | [Ninyoon 4K WiFi Microscope Pro](https://ninyoon.com/pages/ninyoon-4k-wifi-microscope-pro) | Camscope | `HD-Microscope-xxx` | `GENERAL - UVC` | Not yet |
 | [Cainda 4K WiFi Digital Microscope X201](https://caindahelp.com/x201-wifi-digital-microscope-driver-a00019a1.html) | Camscope | `HD-Microscope-xxxx` | `GENERAL-UVC` | Not yet |
