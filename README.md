@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/icon.png" width="160" alt="MicroscopeConnect icon: a white microscope on a teal background"></p>
 <h1 align="center">MicroscopeConnect</h1>
-<p align="center">A clean, simple app for cheap USB and Wi-Fi microscopes.<br>Use it instead of Camscope.</p>
+<p align="center">A clean, simple app for cheap USB and Wi-Fi microscopes.<br>A Camscope alternative for Jiusion, Ninyoon, Cainda and similar 4K WiFi microscopes.</p>
 <p align="center"><a href="https://github.com/Zeyphers/MicroscopeConnect/releases/latest"><b>Download</b></a></p>
 
 Plug in your microscope and the picture fills your screen. You can take photos and videos, measure things, slide around to build one big picture, or turn the focus wheel to get a picture that's sharp all over. Everything stays on your computer.
@@ -13,7 +13,26 @@ Plug in your microscope and the picture fills your screen. You can take photos a
 
 ## Will it work with my microscope?
 
-It was made for the "Jiuzhan 4K Wi-Fi microscope", the kind that comes with the **Camscope** app and makes a Wi-Fi network with "HD-Microscope" in its name. Over USB, that microscope acts like a webcam, and your computer sees it as `GENERAL - UVC`. Other microscopes that act like a webcam may work too, but I've only tried this one. The capture button and Wi-Fi only work with this kind.
+It was made for the "Jiuzhan 4K Wi-Fi microscope", which uses the **Camscope** phone app. That's the only one I've tried.
+
+These microscopes look like the same kind, because their makers' instructions describe the same app and the same names:
+
+| Microscope | Phone app | Wi-Fi name | USB name | Tried with this app? |
+|---|---|---|---|---|
+| [Jiusion 4K WiFi Microscope](https://jiusion.com/pages/4k-wifi-microscope) | Camscope | `HD-Microscope-xxx` | `GENERAL - UVC` | Not yet |
+| [Ninyoon 4K WiFi Microscope](https://ninyoon.com/pages/ninyoon-4k-wifi-microscope) | Camscope | `HD-Microscope-xxx` | `GENERAL - UVC` | Not yet |
+| [Ninyoon 4K WiFi Microscope Pro](https://ninyoon.com/pages/ninyoon-4k-wifi-microscope-pro) | Camscope | `HD-Microscope-xxx` | `GENERAL - UVC` | Not yet |
+| [Cainda 4K WiFi Digital Microscope X201](https://caindahelp.com/x201-wifi-digital-microscope-driver-a00019a1.html) | Camscope | `HD-Microscope-xxxx` | `GENERAL-UVC` | Not yet |
+
+Yours isn't listed? The same microscope is often sold under different brand names. There's a good chance it's this kind if any of these are true:
+
+- Its instructions tell you to install **Camscope**.
+- Its Wi-Fi network name starts with **HD-Microscope**.
+- Your computer calls it **GENERAL - UVC** when it's plugged in.
+
+Other microscopes that act like a webcam may work over USB too. The capture button and Wi-Fi only work with this kind.
+
+If you try one, please [tell me how it went](https://github.com/Zeyphers/MicroscopeConnect/issues) so I can update the list.
 
 ## Set it up on a Mac
 
@@ -119,4 +138,4 @@ Please [open an issue](https://github.com/Zeyphers/MicroscopeConnect/issues) and
 
 [GPL-3.0](LICENSE). You can use, change and share it, but if you share a changed version, it has to be open source too. The Mac app includes [libusb](https://libusb.info) (LGPL-2.1). The Windows and Linux downloads include Python, OpenCV, NumPy and Pillow, under their own licences.
 
-This is a hobby project. It isn't connected to the makers of the microscope or Camscope.
+This is a hobby project. It isn't connected to Jiusion, Ninyoon, Cainda, or the makers of Camscope.
