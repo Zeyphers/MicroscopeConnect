@@ -68,6 +68,28 @@ struct StackView {
     var state = FocusStack.State.stacking
 }
 
+/// Saves finished scans and focus stacks in the background, one at a time. Anything that fails is kept and tried again.
+final class Saver {
+    private let queue = DispatchQueue(label: "save", qos: .utility)
+    private var waiting: [() -> Bool] = []
+    /// Whether it's busy, and how many are still unsaved because of a failure.
+    var onChange: (Bool, Int) -> Void = { _, _ in }
+
+    /// Runs `job`, and earlier ones that failed. A job returns whether it worked.
+    func save(_ job: (() -> Bool)? = nil) {
+        queue.async { [self] in
+            if let job { waiting.append(job) }
+            guard !waiting.isEmpty else { return }
+            onChange(true, 0)
+            waiting = waiting.filter { job in autoreleasepool { !job() } }
+            onChange(false, waiting.count)
+        }
+    }
+
+    /// Waits until everything has been tried.
+    func finish() { save(); queue.sync {} }
+}
+
 final class Microscope: ObservableObject {
     static let folder = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0].appendingPathComponent("MicroscopeConnect")
 
@@ -89,6 +111,9 @@ final class Microscope: ObservableObject {
     /// Waiting for the microscope to be slid away from the person, to learn which way is up.
     @Published var findingUp = false { didSet { let f = findingUp; scanQueue.async { self.stitcher = f ? Stitcher() : nil }; queue.async { self.seekingUp = f } } }
     @Published var saving = false
+    /// Finished pictures that couldn't be saved yet.
+    @Published var unsaved = 0
+    let saver = Saver()
     @Published var toast: (text: String, file: URL?)?
     @Published var sizes: [CMVideoDimensions] = []
     /// Whether this microscope's own capture button can be used, and whether it is.
@@ -121,6 +146,7 @@ final class Microscope: ObservableObject {
     private var focus: FocusStack?
 
     init() {
+        saver.onChange = { [weak self] busy, failed in DispatchQueue.main.async { self?.saving = busy; self?.unsaved = failed } }
         for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
                 guard let self, let d = note.object as? AVCaptureDevice, d.modelID.hasPrefix("UVC") else { return }
@@ -306,15 +332,10 @@ final class Microscope: ObservableObject {
 
     func endScan(save: Bool) {
         queue.async { self.scanning = false }
-        guard save else { scan = nil; scanQueue.async { self.stitcher = nil }; return }
-        saving = true
+        scan = nil
         scanQueue.async { [self] in
-            let ok = writeScan()
-            DispatchQueue.main.async {
-                self.saving = false
-                // A failed save keeps the scan on screen so it can be tried again.
-                if ok { self.scan = nil; self.scanQueue.async { self.stitcher = nil } } else { self.queue.async { self.scanning = true } }
-            }
+            if save, let stitcher { saver.save { self.writeScan(stitcher) } }
+            stitcher = nil
         }
     }
 
@@ -342,43 +363,44 @@ final class Microscope: ObservableObject {
 
     func endStack(save: Bool) {
         queue.async { self.stacking = false }
-        saving = save
+        stack = nil
         scanQueue.async { [self] in
-            let ok = !save || writeStack()
-            if ok { focus = nil }
-            DispatchQueue.main.async {
-                self.saving = false
-                // A failed save keeps the stack on screen so it can be tried again.
-                if ok { self.stack = nil } else { self.queue.async { self.stacking = true } }
-            }
+            if save, let focus { saver.save { self.writeStack(focus) } }
+            focus = nil
         }
     }
 
-    private func writeStack() -> Bool {
-        guard let image = focus?.image, let data = encode(image, "public.png") else { report("Couldn't build the focus stack"); return false }
+    private static let kept = "It's kept until you quit: choose Microscope > Try Saving Again."
+
+    private func writeStack(_ focus: FocusStack) -> Bool {
+        guard let image = focus.image, let data = encode(image, "public.png") else { report("Couldn't build the focus stack. \(Self.kept)"); return false }
         do {
             let url = try newFile("Focus stack", "png")
             try data.write(to: url)
             report("Focus stack saved", url)
             return true
-        } catch { report("Couldn't save: \(error.localizedDescription)"); return false }
+        } catch { report("Couldn't save: \(error.localizedDescription) \(Self.kept)"); return false }
     }
 
-    private func writeScan() -> Bool {
-        guard let result = stitcher?.render(), let data = encode(result.image, "public.jpeg", quality: 0.95) else { report("Couldn't build the scan"); return false }
+    private func writeScan(_ stitcher: Stitcher) -> Bool {
+        guard let result = stitcher.render(), let data = encode(result.image, "public.jpeg", quality: 0.95) else { report("Couldn't build the scan. \(Self.kept)"); return false }
         do {
             let url = try newFile("Scan", "jpg")
             try data.write(to: url)
             let shrunk = result.scale < 0.99 ? ", shrunk to \(Int(result.scale * 100))% to fit in memory" : ""
             report("Scan saved: \(result.image.width) × \(result.image.height)\(shrunk)", url)
             return true
-        } catch { report("Couldn't save: \(error.localizedDescription)"); return false }
+        } catch { report("Couldn't save: \(error.localizedDescription) \(Self.kept)"); return false }
     }
 
     /// Quitting must not lose a recording or a scan.
     func saveBeforeQuit() {
         queue.sync { scanning = false; stacking = false }
-        scanQueue.sync { if (stitcher?.frames.count ?? 0) > 1 { _ = writeScan() }; if (focus?.count ?? 0) > 1 { _ = writeStack() } }
+        scanQueue.sync {
+            if let stitcher, stitcher.frames.count > 1 { saver.save { self.writeScan(stitcher) } }
+            if let focus, focus.count > 1 { saver.save { self.writeStack(focus) } }
+        }
+        saver.finish()
         let done = DispatchSemaphore(value: 0)
         queue.sync { if let r = recorder { recorder = nil; r.finish { _ in done.signal() } } else { done.signal() } }
         _ = done.wait(timeout: .now() + 10)

@@ -154,7 +154,10 @@ struct MainView: View {
                 if showInspector, !scope.capturing { inspector }
             }
             Spacer(minLength: 0)
-            if let toast = scope.toast {
+            if scope.saving {
+                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Saving…") }
+                    .padding(.horizontal, 14).padding(.vertical, 9).panel().padding(.bottom, !scope.capturing ? 0 : 76)
+            } else if let toast = scope.toast {
                 HStack(spacing: 10) {
                     Text(toast.text)
                     if let f = toast.file { Button("Show") { NSWorkspace.shared.activateFileViewerSelecting([f]) } }
@@ -352,10 +355,10 @@ struct StackScreen: View {
                 Spacer()
                 HStack(spacing: 14) {
                     Button("Discard", role: .destructive) { scope.endStack(save: false) }
-                    Button { scope.endStack(save: true) } label: { if scope.saving { ProgressView().controlSize(.small) } else { Text("Save picture") } }
+                    Button { scope.endStack(save: true) } label: { Text("Save picture") }
                         .buttonStyle(.borderedProminent).disabled(stack.count == 0)
                 }
-                .controlSize(.large).disabled(scope.saving).padding(12).panel()
+                .controlSize(.large).padding(12).panel()
             }
             .padding(16).padding(.top, 18)
         }
@@ -435,10 +438,10 @@ struct ScanScreen: View {
                     }
                     .pickerStyle(.segmented).frame(width: 330)
                     Button("Discard", role: .destructive) { if scan.kept.count > 1 { confirmDiscard = true } else { scope.endScan(save: false) } }
-                    Button { scope.endScan(save: true) } label: { if scope.saving { ProgressView().controlSize(.small) } else { Text("Save scan") } }
+                    Button { scope.endScan(save: true) } label: { Text("Save scan") }
                         .buttonStyle(.borderedProminent).disabled(scan.kept.isEmpty)
                 }
-                .controlSize(.large).disabled(scope.saving).padding(12).panel()
+                .controlSize(.large).padding(12).panel()
             }
             .padding(16).padding(.top, 18)
         }

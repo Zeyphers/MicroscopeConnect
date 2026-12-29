@@ -181,12 +181,60 @@ enum SelfTest {
         check(bad <= path.count / 50, "tracking held through the scan")
         check(worst < 8, "position error stays under 8 px across the map")
 
+        // Sudden twists that stay twisted, sliding off centre as a hand does. The last ones go all the way round.
+        let twister = Stitcher(), twists = [0.0, 20, -15, 40, 85, 130, 175, 220, 270, 330, 375].map { $0 * .pi / 180 }
+        var held = 0, off = 0.0, turnOff = 0.0
+        for (i, a) in twists.enumerated() { for step in 0..<3 {
+            let p = Pose(x: 2200 + 60 * Double(i) + 25 * Double(step), y: 2200 + 90 * sin(a), a: a), u = twister.add(view(world, p, w, h))
+            guard u.state == .tracking || u.state == .tooFast else { continue }
+            held += 1
+            let truth = Pose(x: 2200, y: 2200).inverse * p
+            off = max(off, hypot(u.pose.x * unit - truth.x, u.pose.y * unit - truth.y)); turnOff = max(turnOff, abs(u.pose.turn(from: truth)) * 180 / .pi)
+        } }
+        print(String(format: "      sudden twists: %d of 33 frames tracked, worst error %.1f px and %.2f degrees", held, off, turnOff))
+        check(held == 33 && off < 8 && turnOff < 0.5, "tracking survives sudden twists")
+        let strange = (0..<24).filter { twister.add(view(world, Pose(x: 4300, y: 700 + 150 * Double($0), a: Double($0) * 0.5), w, h)).state != .lost }
+        check(strange.isEmpty, "unknown places are refused at every angle")
+
+        // Crossing an old area in another direction: the same place smeared sideways and then up and down, with the map 90 px out.
+        func smeared(_ p: Pose, _ dx: Double, _ dy: Double) -> CGImage {
+            let c = CGContext(data: nil, width: 640, height: 360, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            for i in 0..<9 {
+                let f = Double(i) / 8 - 0.5
+                c.setAlpha(1 / Double(i + 1))
+                c.draw(view(world, Pose(x: p.x + f * dx, y: p.y + f * dy, a: p.a), w, h), in: CGRect(x: 0, y: 0, width: 640, height: 360))
+            }
+            return c.makeImage()!
+        }
+        var joined = 0, wrong = 0, byPatches = 0
+        for n in 0..<16 {
+            let p = Pose(x: 900 + 210 * Double(n), y: 1000 + Double(n * 1237 % 3000)), q = Pose(x: p.x + 90, y: p.y - 60, a: 0.08), want = Pose(x: 45, y: -30, a: 0.08)
+            let s = Stitcher(), wrongGuess = Pose(x: want.x + 35, y: want.y - 28, a: want.a + 0.02)
+            _ = s.add(smeared(p, 45, 0))
+            let look = s.look(at: smeared(q, 0, 45)), elsewhere = s.look(at: smeared(Pose(x: q.x, y: q.y > 2600 ? 700 : 4500), 0, 45))
+            if s.match(s.frames[0].look, look, guess: want) != nil { byPatches += 1 }
+            if let l = s.wholeLinks(look, wrongGuess, [0], index: 30).first { if l.1.distance(want) < 8 { joined += 1 } else { wrong += 1 } }
+            wrong += s.wholeLinks(elsewhere, wrongGuess, [0], index: 30).count
+        }
+        print("      crossed in another direction: \(joined) of 16 joined correctly, \(wrong) wrongly (small patches alone: \(byPatches))")
+        check(joined >= 13 && wrong == 0, "old areas are recognised when crossed in another direction")
+
         let count = stitch.frames.count
         check(stitch.add(view(world, path[0], w, h, blur: true)).added == false && stitch.frames.count == count, "blurry frame is not added")
         check(stitch.add(surface(1280).cropping(to: CGRect(x: 0, y: 0, width: w, height: h))!).state == .lost, "unknown place reports lost")
         var back = Stitcher.State.lost
         for _ in 0..<12 where back != .tracking { back = stitch.add(view(world, path[100], w, h)).state }
         check(back == .tracking, "scan resumes after being lost")
+
+        // Saving must not hold anything up, and a failed save must be kept and tried again.
+        let saver = Saver(), t = Date()
+        var tries = 0, saved = 0, left: [Int] = []
+        saver.onChange = { if !$0 { left.append($1) } }
+        saver.save { Thread.sleep(forTimeInterval: 0.3); tries += 1; return tries > 1 }
+        let wait = Date().timeIntervalSince(t)
+        saver.save { saved += 1; return true }
+        saver.finish()
+        check(wait < 0.1 && tries == 2 && saved == 1 && left == [1, 0], "saving happens in the background and failures are retried")
 
         let result = stitch.render()!
         print("       final picture \(result.image.width) x \(result.image.height)")

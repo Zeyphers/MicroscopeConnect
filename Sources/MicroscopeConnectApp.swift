@@ -29,6 +29,7 @@ import SwiftUI
                 Button("Fit to Window") { scope.zoom = 1; scope.pan = .zero }.keyboardShortcut("0")
                 Divider()
                 Button("Reconnect") { scope.connect() }.keyboardShortcut("r", modifiers: [.command, .shift])
+                Button("Try Saving Again") { scope.saver.save() }.disabled(scope.unsaved == 0 || scope.saving)
                 Button("Show Captures in Finder") { openCaptures() }.keyboardShortcut("o")
             }
         }
