@@ -34,7 +34,7 @@ jobs:
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} python microscopeconnect.py --selftest
       - name: Build one file
         run: >
-          pyinstaller --onefile --windowed --name MicroscopeConnect --icon ../docs/icon.png --add-data ../LICENSE:.
+          pyinstaller --onefile --windowed --name MicroscopeConnect --icon ../docs/icon.png --add-data ../LICENSE:. --hidden-import PIL._tkinter_finder
           --copy-metadata opencv-python-headless --copy-metadata numpy --copy-metadata pillow microscopeconnect.py
       - name: Self-test the finished program
         env:

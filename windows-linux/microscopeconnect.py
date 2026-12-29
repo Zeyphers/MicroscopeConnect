@@ -389,7 +389,8 @@ def window_test(picture):
         def release(self):
             pass
 
-    root = tk.Tk()
+    root, errors = tk.Tk(), []
+    root.report_callback_exception = lambda *e: errors.append(e[1])
     app = App(root, lambda index, size: Camera())
 
     def run(seconds):
@@ -400,7 +401,8 @@ def window_test(picture):
     for press, wait in (("Photo", 0.5), ("Record", 1.5), ("Record", 0.3), ("Focus stack", 2), ("Finish", 0.5), ("Rotate", 0.5)):
         app.buttons[press].invoke()
         run(wait)
-    assert app.frame.shape[:2] == (960, 540), "Rotate did nothing"
+    assert not errors, errors
+    assert app.shown.height() > app.shown.width(), "the window doesn't show the rotated picture"
     app.close()
     kinds = {f.name.split(" 2")[0]: f for f in FOLDER.iterdir()}
     print("window saved:", sorted(kinds))
