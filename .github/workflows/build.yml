@@ -1,0 +1,64 @@
+# Tests the Windows and Linux version, and adds the finished programs to a release when a version tag is pushed.
+# The Mac app is built with ./build.sh and uploaded by hand.
+name: Windows and Linux
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: windows-linux
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pyinstaller
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+      - name: Self-test
+        env:
+          PYTHONUTF8: "1"
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} python microscopeconnect.py --selftest
+      - name: Build one file
+        run: >
+          pyinstaller --onefile --windowed --name MicroscopeConnect --icon ../docs/icon.png --add-data ../LICENSE:.
+          --copy-metadata opencv-python-headless --copy-metadata numpy --copy-metadata pillow microscopeconnect.py
+      - name: Self-test the finished program
+        env:
+          PYTHONUTF8: "1"
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} ./dist/MicroscopeConnect --selftest
+      - name: Package
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then mv dist/MicroscopeConnect.exe dist/MicroscopeConnect-Windows-untested.exe
+          else tar -C dist -czf dist/MicroscopeConnect-Linux-untested.tar.gz MicroscopeConnect; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ runner.os }}
+          path: windows-linux/dist/*untested*
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - run: gh release upload "$GITHUB_REF_NAME" *untested* --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

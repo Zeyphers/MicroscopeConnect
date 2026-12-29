@@ -1,0 +1,7 @@
+MicroscopeConnect.app/
+*.zip
+__pycache__/
+build/
+dist/
+*.spec
+.DS_Store
